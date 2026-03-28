@@ -33,6 +33,14 @@ export interface PageRunRecord {
     fallbackReason?: FallbackReason;
 }
 
+export interface AuditEventRecord {
+    schemaVersion: number;
+    eventType: 'fallback' | 'stop';
+    pageIndex: number;
+    fallbackReason?: FallbackReason;
+    stopReason?: StopReason;
+}
+
 export interface RunConfigurationSnapshot {
     targetUrl: string;
     delayMs: number;

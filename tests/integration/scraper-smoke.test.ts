@@ -46,6 +46,7 @@ describe('Scraper smoke integration', () => {
             .mockResolvedValueOnce(false);
         vi.spyOn(PageNavigator.prototype, 'probeUrlPagination').mockResolvedValue({
             supported: true,
+            restored: true,
             currentUrl: 'https://www.trustpilot.com/review/example.com',
             probeUrl: 'https://www.trustpilot.com/review/example.com?page=2'
         });
@@ -94,7 +95,8 @@ describe('Scraper smoke integration', () => {
         const ndjsonContent = await fs.readFile(result.auditLogPaths.ndjsonPath, 'utf8');
         const summaryContent = await fs.readFile(result.auditLogPaths.summaryPath, 'utf8');
         const summary = JSON.parse(summaryContent);
-        const records = ndjsonContent.trim().split('\n').map((line) => JSON.parse(line));
+        const entries = ndjsonContent.trim().split('\n').map((line) => JSON.parse(line));
+        const records = entries.filter((entry) => !entry.eventType);
 
         expect(csvContent).toContain('rating,text,date,reviewerName,title,verified');
         expect(records).toHaveLength(3);
@@ -126,6 +128,7 @@ describe('Scraper smoke integration', () => {
         vi.spyOn(PageNavigator.prototype, 'detectNextPageButton').mockResolvedValue(true);
         vi.spyOn(PageNavigator.prototype, 'probeUrlPagination').mockResolvedValue({
             supported: false,
+            restored: true,
             currentUrl: 'https://www.trustpilot.com/review/example.com',
             probeUrl: 'https://www.trustpilot.com/review/example.com?page=2',
             reason: 'page number was not accepted'
@@ -147,10 +150,12 @@ describe('Scraper smoke integration', () => {
         const result = await orchestrator.scrape();
 
         const summary = JSON.parse(await fs.readFile(result.auditLogPaths.summaryPath, 'utf8'));
-        const records = (await fs.readFile(result.auditLogPaths.ndjsonPath, 'utf8'))
+        const entries = (await fs.readFile(result.auditLogPaths.ndjsonPath, 'utf8'))
             .trim()
             .split('\n')
             .map((line) => JSON.parse(line));
+        const records = entries.filter((entry) => !entry.eventType);
+        const events = entries.filter((entry) => entry.eventType);
 
         expect(result.pagesProcessed).toBe(4);
         expect(result.totalReviews).toBe(1);
@@ -158,6 +163,10 @@ describe('Scraper smoke integration', () => {
         expect(summary.records.at(-1).stopReason).toBe('stagnant_duplicate_pages');
         expect(summary.records[0].fallbackReason).toBe('probe_unsupported');
         expect(records).toHaveLength(4);
+        expect(events).toEqual(expect.arrayContaining([
+            expect.objectContaining({ eventType: 'fallback', fallbackReason: 'probe_unsupported' }),
+            expect.objectContaining({ eventType: 'stop', stopReason: 'stagnant_duplicate_pages' })
+        ]));
         expect(records.every((record) => record.firstSignature === 'repeat-signature')).toBe(true);
     });
 });

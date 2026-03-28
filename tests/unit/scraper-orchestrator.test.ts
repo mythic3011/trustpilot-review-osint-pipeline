@@ -30,6 +30,7 @@ describe('ScraperOrchestrator', () => {
 
         vi.spyOn(AuditLogWriter.prototype, 'initialize').mockResolvedValue(undefined);
         vi.spyOn(AuditLogWriter.prototype, 'appendRecord').mockResolvedValue(undefined);
+        vi.spyOn(AuditLogWriter.prototype, 'appendEvent').mockResolvedValue(undefined);
         vi.spyOn(AuditLogWriter.prototype, 'writeSummary').mockResolvedValue(undefined);
         vi.spyOn(AuditLogWriter.prototype, 'getPaths').mockReturnValue({
             ndjsonPath: '/tmp/test-reviews.run-log.ndjson',
@@ -98,6 +99,7 @@ describe('ScraperOrchestrator', () => {
                 });
             vi.spyOn(PageNavigator.prototype, 'probeUrlPagination').mockResolvedValue({
                 supported: false,
+                restored: true,
                 currentUrl: 'https://www.trustpilot.com/review/example.com',
                 probeUrl: 'https://www.trustpilot.com/review/example.com?page=2',
                 reason: 'probe disabled for duplicate-pagination test'
@@ -171,6 +173,7 @@ describe('ScraperOrchestrator', () => {
                 });
             vi.spyOn(PageNavigator.prototype, 'probeUrlPagination').mockResolvedValue({
                 supported: true,
+                restored: true,
                 currentUrl: 'https://www.trustpilot.com/review/example.com',
                 probeUrl: 'https://www.trustpilot.com/review/example.com?page=2'
             });
@@ -231,6 +234,7 @@ describe('ScraperOrchestrator', () => {
                 });
             vi.spyOn(PageNavigator.prototype, 'probeUrlPagination').mockResolvedValue({
                 supported: false,
+                restored: true,
                 currentUrl: 'https://www.trustpilot.com/review/example.com',
                 probeUrl: 'https://www.trustpilot.com/review/example.com?page=2',
                 reason: 'page number was not accepted'
@@ -255,6 +259,56 @@ describe('ScraperOrchestrator', () => {
             expect(result.runState.records[0].fallbackReason).toBe('probe_unsupported');
             expect(navigateToPageByUrlSpy).not.toHaveBeenCalled();
             expect(clickNextPageSpy).toHaveBeenCalledTimes(1);
+        });
+
+        it('should stop instead of continuing when URL probe cannot restore the current page', async () => {
+            const mockPage = {} as never;
+            const reviews: ReviewElement = {
+                rating: '5 stars',
+                text: 'Fresh review',
+                date: '2024-01-01',
+                reviewerName: 'Alice',
+                title: 'Great service',
+                verified: true
+            };
+
+            vi.spyOn(BrowserController.prototype, 'initialize').mockResolvedValue(undefined);
+            vi.spyOn(BrowserController.prototype, 'createPage').mockResolvedValue(mockPage);
+            vi.spyOn(BrowserController.prototype, 'close').mockResolvedValue(undefined);
+            vi.spyOn(BrowserController.prototype, 'isInitialized').mockReturnValue(true);
+
+            vi.spyOn(PageNavigator.prototype, 'navigateToURL').mockResolvedValue(true);
+            vi.spyOn(PageNavigator.prototype, 'waitForNetworkIdle').mockResolvedValue(undefined);
+            vi.spyOn(PageNavigator.prototype, 'scrollToLoadLazyContent').mockResolvedValue(undefined);
+            vi.spyOn(PageNavigator.prototype, 'detectNextPageButton').mockResolvedValue(true);
+            vi.spyOn(PageNavigator.prototype, 'capturePageSnapshot').mockResolvedValue({
+                url: 'https://www.trustpilot.com/review/example.com',
+                normalizedUrl: 'https://www.trustpilot.com/review/example.com',
+                firstSignature: 'review-1',
+                pageNumber: 1
+            });
+            vi.spyOn(PageNavigator.prototype, 'probeUrlPagination').mockResolvedValue({
+                supported: false,
+                restored: false,
+                currentUrl: 'https://www.trustpilot.com/review/example.com',
+                probeUrl: 'https://www.trustpilot.com/review/example.com?page=2',
+                reason: 'failed to restore original page after probe'
+            });
+            const clickNextPageSpy = vi.spyOn(PageNavigator.prototype, 'clickNextPage')
+                .mockResolvedValue({ success: true, hasNextPage: true });
+
+            vi.spyOn(ContentExtractor.prototype, 'extractReviews').mockResolvedValueOnce([reviews]);
+
+            vi.spyOn(CSVExporter.prototype, 'export').mockResolvedValue('test-reviews.csv');
+            vi.spyOn(RateLimiter.prototype, 'delay').mockResolvedValue(undefined);
+
+            const orchestrator = new ScraperOrchestrator(config, logger);
+            const result = await orchestrator.scrape();
+
+            expect(result.pagesProcessed).toBe(1);
+            expect(result.errors).toContain('URL pagination probe failed to restore the current page state');
+            expect(result.runState.records[0].stopReason).toBe('pagination_failed');
+            expect(clickNextPageSpy).not.toHaveBeenCalled();
         });
     });
 });

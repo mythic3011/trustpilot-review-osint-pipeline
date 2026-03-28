@@ -249,6 +249,15 @@ export class ScraperOrchestrator {
                     if (hasNextPage) {
                         if (paginationStrategy === 'undecided') {
                             const probeResult = await navigator.probeUrlPagination(this.config.targetURL);
+                            if (!probeResult.restored) {
+                                const errorMsg = 'URL pagination probe failed to restore the current page state';
+                                this.logger.warn(`${errorMsg}: ${probeResult.reason || 'unknown error'}`);
+                                errors.push(errorMsg);
+                                await this.markStopReason(runStateTracker, auditLogWriter, currentPage, 'pagination_failed');
+                                hasNextPage = false;
+                                continue;
+                            }
+
                             paginationStrategy = probeResult.supported ? 'url' : 'click';
 
                             if (probeResult.supported) {
@@ -417,6 +426,11 @@ export class ScraperOrchestrator {
         if (!existingRecord) {
             return;
         }
+        await auditLogWriter.appendEvent({
+            eventType: 'fallback',
+            pageIndex,
+            fallbackReason
+        });
         await auditLogWriter.writeSummary(runStateTracker.getState());
     }
 
@@ -432,6 +446,11 @@ export class ScraperOrchestrator {
         if (!existingRecord) {
             return;
         }
+        await auditLogWriter.appendEvent({
+            eventType: 'stop',
+            pageIndex,
+            stopReason
+        });
         await auditLogWriter.writeSummary(runStateTracker.getState());
     }
 

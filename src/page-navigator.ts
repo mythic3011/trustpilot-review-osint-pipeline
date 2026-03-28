@@ -18,6 +18,7 @@ export interface NavigationResult {
 
 export interface UrlPaginationProbeResult {
     supported: boolean;
+    restored: boolean;
     currentUrl: string;
     probeUrl: string;
     finalUrl?: string;
@@ -287,6 +288,7 @@ export class PageNavigator {
         let finalUrl: string | undefined;
         let reason: string | undefined;
         let supported = false;
+        let restored = true;
 
         try {
             const navigationSucceeded = await this.navigateToURL(probeUrl);
@@ -311,13 +313,21 @@ export class PageNavigator {
         } finally {
             const normalizedCurrentPage = URLValidator.normalizeURL(this.page.url() || currentUrl);
             if (normalizedCurrentPage !== currentUrl) {
-                await this.navigateToURL(currentUrl);
-                await this.waitForNetworkIdle();
+                restored = await this.navigateToURL(currentUrl);
+                if (restored) {
+                    await this.waitForNetworkIdle();
+                } else {
+                    supported = false;
+                    reason = reason
+                        ? `${reason}; failed to restore original page after probe`
+                        : 'failed to restore original page after probe';
+                }
             }
         }
 
         return {
             supported,
+            restored,
             currentUrl,
             probeUrl,
             finalUrl,

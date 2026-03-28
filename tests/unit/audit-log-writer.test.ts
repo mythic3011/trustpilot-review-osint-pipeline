@@ -56,4 +56,53 @@ describe('AuditLogWriter', () => {
         expect(parsedSummary.attemptedPages).toBe(1);
         expect(parsedSummary.uniqueReviews).toBe(18);
     });
+
+    it('should append machine-readable fallback and stop events to ndjson', async () => {
+        const outputFilename = path.join(testOutputDir, 'events.csv');
+        const writer = new AuditLogWriter(outputFilename);
+        const tracker = new RunStateTracker(new Date('2024-01-01T00:00:00Z'), 'https://www.trustpilot.com/review/example.com', {
+            delayMs: 2500,
+            jitterMs: 800,
+            probability: 0.35,
+            paginationMode: 'hybrid'
+        });
+
+        await writer.initialize();
+
+        const record = tracker.addRecord({
+            pageIndex: 1,
+            mode: 'click',
+            url: 'https://www.trustpilot.com/review/example.com',
+            firstSignature: 'review-1',
+            extracted: 1,
+            newCount: 1,
+            duplicateCount: 0,
+            cumulativeUnique: 1,
+            validationStatus: 'passed'
+        });
+
+        await writer.appendRecord(record);
+        await writer.appendEvent({
+            eventType: 'fallback',
+            pageIndex: 1,
+            fallbackReason: 'probe_unsupported'
+        });
+        await writer.appendEvent({
+            eventType: 'stop',
+            pageIndex: 1,
+            stopReason: 'pagination_failed'
+        });
+
+        const { ndjsonPath } = writer.getPaths();
+        const entries = (await fs.readFile(ndjsonPath, 'utf8'))
+            .trim()
+            .split('\n')
+            .map((line) => JSON.parse(line));
+
+        expect(entries).toHaveLength(3);
+        expect(entries[1].eventType).toBe('fallback');
+        expect(entries[1].fallbackReason).toBe('probe_unsupported');
+        expect(entries[2].eventType).toBe('stop');
+        expect(entries[2].stopReason).toBe('pagination_failed');
+    });
 });

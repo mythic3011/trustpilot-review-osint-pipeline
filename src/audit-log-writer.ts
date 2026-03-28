@@ -1,6 +1,6 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
-import { PageRunRecord, RunState } from './run-state.js';
+import { AuditEventRecord, PageRunRecord, RunState, RUN_STATE_SCHEMA_VERSION } from './run-state.js';
 
 export interface AuditLogPaths {
     ndjsonPath: string;
@@ -30,6 +30,13 @@ export class AuditLogWriter {
 
     async appendRecord(record: PageRunRecord): Promise<void> {
         await fs.appendFile(this.paths.ndjsonPath, `${JSON.stringify(record)}\n`, 'utf8');
+    }
+
+    async appendEvent(event: Omit<AuditEventRecord, 'schemaVersion'>): Promise<void> {
+        await fs.appendFile(this.paths.ndjsonPath, `${JSON.stringify({
+            schemaVersion: RUN_STATE_SCHEMA_VERSION,
+            ...event
+        })}\n`, 'utf8');
     }
 
     async writeSummary(runState: RunState): Promise<void> {

@@ -365,6 +365,36 @@ describe('PageNavigator', () => {
             expect(result.reason).toContain('page number');
         });
 
+        it('should report restore failure when probe cannot return to the original page', async () => {
+            const firstReviewLocator = createMockLocator({
+                getAttribute: vi.fn()
+                    .mockResolvedValueOnce('review-1')
+                    .mockResolvedValueOnce('review-2')
+            });
+
+            (mockPage.locator as ReturnType<typeof vi.fn>).mockImplementation((selector: string) => {
+                if (selector === '[data-service-review-id]') {
+                    return firstReviewLocator;
+                }
+                return createMockLocator({ count: vi.fn().mockResolvedValue(0) });
+            });
+
+            (mockPage.goto as ReturnType<typeof vi.fn>)
+                .mockResolvedValueOnce({ status: () => 200 })
+                .mockResolvedValueOnce(null);
+            (mockPage.waitForLoadState as ReturnType<typeof vi.fn>).mockResolvedValue(undefined);
+            (mockPage.url as ReturnType<typeof vi.fn>)
+                .mockReturnValueOnce('https://www.trustpilot.com/review/example.com')
+                .mockReturnValueOnce('https://www.trustpilot.com/review/example.com?page=2')
+                .mockReturnValueOnce('https://www.trustpilot.com/review/example.com?page=2');
+
+            const result = await navigator.probeUrlPagination('https://www.trustpilot.com/review/example.com');
+
+            expect(result.supported).toBe(false);
+            expect(result.restored).toBe(false);
+            expect(result.reason).toContain('restore');
+        });
+
         it('should navigate by URL only when target page and signature validate', async () => {
             const firstReviewLocator = createMockLocator({
                 getAttribute: vi.fn()
