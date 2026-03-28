@@ -48,6 +48,13 @@ export class Logger {
     }
 
     /**
+     * Log a machine-readable structured event
+     */
+    structured(event: string, payload: unknown): void {
+        this.logger.info(JSON.stringify({ event, ...(payload as object) }));
+    }
+
+    /**
      * Log a warning message
      */
     warn(message: string): void {

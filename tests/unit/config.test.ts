@@ -15,6 +15,8 @@ describe('ScraperConfig', () => {
             expect(config.outputFilename).toBe('reviews.csv');
             expect(config.maxPages).toBe(Infinity);
             expect(config.delayMs).toBe(2000);
+            expect(config.delayJitterMs).toBe(0);
+            expect(config.delayJitterProbability).toBe(0);
             expect(config.timeout).toBe(30000);
             expect(config.headless).toBe(true);
             expect(config.viewport).toEqual({ width: 1920, height: 1080 });
@@ -27,12 +29,16 @@ describe('ScraperConfig', () => {
                 output: 'custom.csv',
                 maxPages: 5,
                 delay: 3000,
+                delayJitter: 400,
+                delayJitterProbability: 0.35,
                 timeout: 60000,
                 headless: false
             });
             expect(config.outputFilename).toBe('custom.csv');
             expect(config.maxPages).toBe(5);
             expect(config.delayMs).toBe(3000);
+            expect(config.delayJitterMs).toBe(400);
+            expect(config.delayJitterProbability).toBe(0.35);
             expect(config.timeout).toBe(60000);
             expect(config.headless).toBe(false);
         });
@@ -53,6 +59,15 @@ describe('ScraperConfig', () => {
 
         it('should throw error for negative delay', () => {
             expect(() => new ScraperConfig({ url: validURL, delay: -100 })).toThrow('delay must be non-negative');
+        });
+
+        it('should throw error for negative delay jitter', () => {
+            expect(() => new ScraperConfig({ url: validURL, delayJitter: -100 })).toThrow('delayJitter must be non-negative');
+        });
+
+        it('should throw error for invalid delay jitter probability', () => {
+            expect(() => new ScraperConfig({ url: validURL, delayJitterProbability: -0.1 })).toThrow('delayJitterProbability must be between 0 and 1');
+            expect(() => new ScraperConfig({ url: validURL, delayJitterProbability: 1.1 })).toThrow('delayJitterProbability must be between 0 and 1');
         });
     });
 

@@ -35,4 +35,32 @@ describe('URLValidator', () => {
             expect(URLValidator.extractCompanyId('not-a-url')).toBe(null);
         });
     });
+
+    describe('pagination URLs', () => {
+        it('should build canonical paginated URLs with sorted query params', () => {
+            expect(
+                URLValidator.buildPaginatedURL(
+                    'https://www.trustpilot.com/review/example.com?sort=recency',
+                    12
+                )
+            ).toBe('https://www.trustpilot.com/review/example.com?page=12&sort=recency');
+        });
+
+        it('should normalize equivalent paginated URLs to the same string', () => {
+            expect(
+                URLValidator.normalizeURL('https://www.trustpilot.com/review/example.com?sort=recency&page=12')
+            ).toBe(
+                URLValidator.normalizeURL('https://www.trustpilot.com/review/example.com?page=12&sort=recency')
+            );
+        });
+
+        it('should extract page number from paginated URLs', () => {
+            expect(
+                URLValidator.extractPageNumber('https://www.trustpilot.com/review/example.com?page=7&sort=recency')
+            ).toBe(7);
+            expect(
+                URLValidator.extractPageNumber('https://www.trustpilot.com/review/example.com')
+            ).toBe(1);
+        });
+    });
 });

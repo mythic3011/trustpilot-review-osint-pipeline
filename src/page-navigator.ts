@@ -3,8 +3,9 @@
  * Handles browser navigation, pagination, lazy loading, and content waiting
  */
 
-import { Page } from 'playwright';
+import { Locator, Page } from 'playwright';
 import { Logger } from './logger.js';
+import { URLValidator } from './url-validator.js';
 
 /**
  * Result of a navigation operation
@@ -14,6 +15,50 @@ export interface NavigationResult {
     hasNextPage: boolean;
     error?: string;
 }
+
+export interface UrlPaginationProbeResult {
+    supported: boolean;
+    currentUrl: string;
+    probeUrl: string;
+    finalUrl?: string;
+    reason?: string;
+}
+
+export interface PageSnapshot {
+    url: string;
+    normalizedUrl: string;
+    firstSignature: string | null;
+    pageNumber: number;
+}
+
+const NEXT_PAGE_SELECTORS = [
+    'a[data-pagination-button-next-link="true"]',
+    'a[name="pagination-button-next"]',
+    'a[data-pagination-button-next]',
+    'button[name="pagination-button-next"]',
+    'a.pagination-link--next',
+    'a[aria-label*="next" i]',
+    'button[aria-label*="next" i]',
+    '.pagination a:last-child',
+    'nav[role="navigation"] a:last-child'
+] as const;
+
+const REVIEW_STATE_SELECTORS = [
+    '[data-service-review-id]',
+    'article[data-service-review-card-paper]',
+    'div[data-service-review-card-paper]',
+    'article.review',
+    'div.review-card'
+] as const;
+
+const MODAL_CLOSE_SELECTORS = [
+    'button[aria-label*="close" i]',
+    'button[aria-label*="dismiss" i]',
+    '[data-close-modal-icon]',
+    '.modal button[class*="close"]',
+    '[role="dialog"] button[aria-label*="close" i]',
+    '[data-authentication-modal] button[aria-label*="close" i]'
+] as const;
 
 /**
  * PageNavigator handles all browser navigation operations
@@ -125,37 +170,7 @@ export class PageNavigator {
      */
     async detectNextPageButton(): Promise<boolean> {
         try {
-            // Common selectors for Trustpilot next page button
-            const nextPageSelectors = [
-                'a[name="pagination-button-next"]',
-                'a[data-pagination-button-next]',
-                'button[name="pagination-button-next"]',
-                'a.pagination-link--next',
-                'a[aria-label*="next" i]',
-                'button[aria-label*="next" i]',
-                '.pagination a:last-child',
-                'nav[role="navigation"] a:last-child'
-            ];
-
-            for (const selector of nextPageSelectors) {
-                const element = await this.page.$(selector);
-
-                if (element) {
-                    // Check if the element is visible and not disabled
-                    const isVisible = await element.isVisible();
-                    const isDisabled = await element.evaluate((el) => {
-                        return el.hasAttribute('disabled') ||
-                            el.classList.contains('disabled') ||
-                            el.getAttribute('aria-disabled') === 'true';
-                    });
-
-                    if (isVisible && !isDisabled) {
-                        return true;
-                    }
-                }
-            }
-
-            return false;
+            return (await this.getUsableNextButton()) !== null;
         } catch (error) {
             this.logger.warn('Error detecting next page button');
             return false;
@@ -167,20 +182,10 @@ export class PageNavigator {
      */
     async dismissModals(): Promise<void> {
         try {
-            // Common selectors for modal close buttons
-            const closeButtonSelectors = [
-                'button[aria-label*="close" i]',
-                'button[aria-label*="dismiss" i]',
-                '[data-close-modal-icon]',
-                '.modal button[class*="close"]',
-                '[role="dialog"] button[aria-label*="close" i]',
-                '[data-authentication-modal] button[aria-label*="close" i]'
-            ];
-
-            for (const selector of closeButtonSelectors) {
+            for (const selector of MODAL_CLOSE_SELECTORS) {
                 try {
-                    const closeButton = await this.page.$(selector);
-                    if (closeButton && await closeButton.isVisible()) {
+                    const closeButton = this.page.locator(selector).first();
+                    if (await closeButton.count() > 0 && await closeButton.isVisible()) {
                         await closeButton.click();
                         await this.sleep(500);
                         this.logger.info('Dismissed modal dialog');
@@ -209,50 +214,21 @@ export class PageNavigator {
         try {
             // Dismiss any modals that might be blocking the click
             await this.dismissModals();
-
-            // Common selectors for Trustpilot next page button
-            const nextPageSelectors = [
-                'a[name="pagination-button-next"]',
-                'a[data-pagination-button-next]',
-                'button[name="pagination-button-next"]',
-                'a.pagination-link--next',
-                'a[aria-label*="next" i]',
-                'button[aria-label*="next" i]',
-                '.pagination a:last-child',
-                'nav[role="navigation"] a:last-child'
-            ];
-
-            let clickedElement = null;
-
-            for (const selector of nextPageSelectors) {
-                const element = await this.page.$(selector);
-
-                if (element) {
-                    const isVisible = await element.isVisible();
-                    const isDisabled = await element.evaluate((el) => {
-                        return el.hasAttribute('disabled') ||
-                            el.classList.contains('disabled') ||
-                            el.getAttribute('aria-disabled') === 'true';
-                    });
-
-                    if (isVisible && !isDisabled) {
-                        clickedElement = element;
-                        break;
-                    }
-                }
-            }
-
-            if (!clickedElement) {
-                return {
-                    success: false,
-                    hasNextPage: false,
-                    error: 'Next page button not found'
-                };
-            }
+            const currentUrl = this.page.url();
+            const previousReviewSignature = await this.getCurrentReviewSignature();
 
             // Try clicking with retries in case of modal interference
-            let clickSuccess = false;
             for (let attempt = 0; attempt < 3; attempt++) {
+                const nextButton = await this.getUsableNextButton();
+
+                if (!nextButton) {
+                    return {
+                        success: false,
+                        hasNextPage: false,
+                        error: 'Next page button not found'
+                    };
+                }
+
                 try {
                     if (attempt > 0) {
                         // Dismiss modals again before retry
@@ -260,14 +236,22 @@ export class PageNavigator {
                         await this.sleep(500);
                     }
 
-                    // Click and wait for navigation
-                    await Promise.all([
-                        this.page.waitForLoadState('domcontentloaded'),
-                        clickedElement.click()
-                    ]);
+                    await nextButton.click();
 
-                    clickSuccess = true;
-                    break;
+                    const pageAdvanced = await this.waitForPageAdvance(currentUrl, previousReviewSignature);
+                    if (!pageAdvanced) {
+                        this.logger.warn(`Pagination click on page did not change page state (attempt ${attempt + 1})`);
+                        continue;
+                    }
+
+                    await this.page.waitForLoadState('domcontentloaded');
+                    await this.waitForNetworkIdle();
+
+                    const hasNextPage = await this.detectNextPageButton();
+                    return {
+                        success: true,
+                        hasNextPage
+                    };
                 } catch (clickError) {
                     if (attempt === 2) {
                         throw clickError;
@@ -277,23 +261,10 @@ export class PageNavigator {
                 }
             }
 
-            if (!clickSuccess) {
-                return {
-                    success: false,
-                    hasNextPage: false,
-                    error: 'Failed to click next page button after retries'
-                };
-            }
-
-            // Wait for network to be idle
-            await this.waitForNetworkIdle();
-
-            // Check if there's still a next page after navigation
-            const hasNextPage = await this.detectNextPageButton();
-
             return {
-                success: true,
-                hasNextPage
+                success: false,
+                hasNextPage: true,
+                error: 'Page did not advance after clicking next page'
             };
         } catch (error) {
             this.logger.error('Error clicking next page', error as Error);
@@ -303,6 +274,119 @@ export class PageNavigator {
                 error: (error as Error).message
             };
         }
+    }
+
+    /**
+     * Probe whether Trustpilot accepts deterministic ?page=N navigation
+     * Restores the original page before returning.
+     */
+    async probeUrlPagination(baseUrl: string): Promise<UrlPaginationProbeResult> {
+        const currentUrl = URLValidator.normalizeURL(this.page.url() || baseUrl);
+        const probeUrl = URLValidator.buildPaginatedURL(baseUrl, 2);
+        const currentSignature = await this.getCurrentReviewSignature();
+        let finalUrl: string | undefined;
+        let reason: string | undefined;
+        let supported = false;
+
+        try {
+            const navigationSucceeded = await this.navigateToURL(probeUrl);
+            if (!navigationSucceeded) {
+                reason = 'probe navigation failed';
+            } else {
+                await this.waitForNetworkIdle();
+                finalUrl = URLValidator.normalizeURL(this.page.url());
+                const finalPageNumber = URLValidator.extractPageNumber(finalUrl);
+                const finalSignature = await this.getCurrentReviewSignature();
+
+                if (finalPageNumber !== 2) {
+                    reason = 'page number was not accepted by the final URL';
+                } else if (!currentSignature || !finalSignature || finalSignature === currentSignature) {
+                    reason = 'review signature did not change during URL probe';
+                } else {
+                    supported = true;
+                }
+            }
+        } catch (error) {
+            reason = (error as Error).message;
+        } finally {
+            const normalizedCurrentPage = URLValidator.normalizeURL(this.page.url() || currentUrl);
+            if (normalizedCurrentPage !== currentUrl) {
+                await this.navigateToURL(currentUrl);
+                await this.waitForNetworkIdle();
+            }
+        }
+
+        return {
+            supported,
+            currentUrl,
+            probeUrl,
+            finalUrl,
+            reason
+        };
+    }
+
+    /**
+     * Navigate directly to a page using ?page=N and validate the result
+     */
+    async navigateToPageByUrl(baseUrl: string, pageNumber: number): Promise<NavigationResult> {
+        try {
+            const previousSignature = await this.getCurrentReviewSignature();
+            const targetUrl = URLValidator.buildPaginatedURL(baseUrl, pageNumber);
+            const navigationSucceeded = await this.navigateToURL(targetUrl);
+
+            if (!navigationSucceeded) {
+                return {
+                    success: false,
+                    hasNextPage: false,
+                    error: `Failed to navigate to ${targetUrl}`
+                };
+            }
+
+            await this.waitForNetworkIdle();
+
+            const finalUrl = URLValidator.normalizeURL(this.page.url());
+            const finalPageNumber = URLValidator.extractPageNumber(finalUrl);
+            const finalSignature = await this.getCurrentReviewSignature();
+
+            if (finalPageNumber !== pageNumber) {
+                return {
+                    success: false,
+                    hasNextPage: false,
+                    error: `URL pagination validation failed: expected page ${pageNumber}, got ${finalPageNumber}`
+                };
+            }
+
+            if (!previousSignature || !finalSignature || previousSignature === finalSignature) {
+                return {
+                    success: false,
+                    hasNextPage: false,
+                    error: 'URL pagination validation failed: review signature did not change'
+                };
+            }
+
+            const hasNextPage = await this.detectNextPageButton();
+            return {
+                success: true,
+                hasNextPage
+            };
+        } catch (error) {
+            this.logger.error('Error navigating by URL pagination', error as Error);
+            return {
+                success: false,
+                hasNextPage: false,
+                error: (error as Error).message
+            };
+        }
+    }
+
+    async capturePageSnapshot(): Promise<PageSnapshot> {
+        const url = this.page.url();
+        return {
+            url,
+            normalizedUrl: URLValidator.normalizeURL(url),
+            firstSignature: await this.getCurrentReviewSignature(),
+            pageNumber: URLValidator.extractPageNumber(url)
+        };
     }
 
     /**
@@ -324,5 +408,105 @@ export class PageNavigator {
      */
     private sleep(milliseconds: number): Promise<void> {
         return new Promise(resolve => setTimeout(resolve, milliseconds));
+    }
+
+    private async getUsableNextButton(): Promise<Locator | null> {
+        for (const selector of NEXT_PAGE_SELECTORS) {
+            const element = this.page.locator(selector).first();
+
+            if (await element.count() === 0) {
+                continue;
+            }
+
+            if (!await element.isVisible()) {
+                continue;
+            }
+
+            if (await this.isDisabled(element)) {
+                continue;
+            }
+
+            return element;
+        }
+
+        return null;
+    }
+
+    private async isDisabled(element: Locator): Promise<boolean> {
+        const isEnabled = await element.isEnabled();
+        if (!isEnabled) {
+            return true;
+        }
+
+        return element.evaluate((node) => {
+            return node.hasAttribute('disabled') ||
+                node.classList.contains('disabled') ||
+                node.getAttribute('aria-disabled') === 'true';
+        });
+    }
+
+    private async getCurrentReviewSignature(): Promise<string | null> {
+        for (const selector of REVIEW_STATE_SELECTORS) {
+            const element = this.page.locator(selector).first();
+
+            if (await element.count() === 0) {
+                continue;
+            }
+
+            const reviewId = await element.getAttribute('data-service-review-id');
+            if (reviewId && reviewId.trim() !== '') {
+                return reviewId.trim();
+            }
+
+            const text = (await element.textContent())?.trim();
+            if (text) {
+                return text.slice(0, 200);
+            }
+        }
+
+        return null;
+    }
+
+    private async waitForPageAdvance(previousUrl: string, previousReviewSignature: string | null): Promise<boolean> {
+        const pageAdvanceChecks: Array<Promise<unknown>> = [
+            this.page.waitForURL((url) => url.toString() !== previousUrl, { timeout: 10000 })
+        ];
+
+        if (previousReviewSignature) {
+            pageAdvanceChecks.push(
+                this.page.waitForFunction(
+                    ({ reviewSelectors, previousSignature }) => {
+                        for (const selector of reviewSelectors) {
+                            const element = document.querySelector(selector);
+                            if (!element) {
+                                continue;
+                            }
+
+                            const currentSignature = element.getAttribute('data-service-review-id')?.trim() ||
+                                element.textContent?.trim().slice(0, 200) ||
+                                '';
+
+                            if (currentSignature !== '' && currentSignature !== previousSignature) {
+                                return true;
+                            }
+                        }
+
+                        return false;
+                    },
+                    {
+                        reviewSelectors: [...REVIEW_STATE_SELECTORS],
+                        previousSignature: previousReviewSignature
+                    },
+                    { timeout: 10000 }
+                )
+            );
+        }
+
+        try {
+            await Promise.any(pageAdvanceChecks);
+            return true;
+        } catch {
+            return false;
+        }
     }
 }

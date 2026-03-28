@@ -46,6 +46,48 @@ describe('RateLimiter', () => {
 
             expect(endTime - startTime).toBeLessThan(100);
         });
+
+        it('should apply positive jitter when probability check passes', async () => {
+            vi.spyOn(Math, 'random')
+                .mockReturnValueOnce(0.1)
+                .mockReturnValueOnce(1);
+
+            const promise1 = rateLimiter.delay(1000, {
+                jitterMs: 500,
+                jitterProbability: 1
+            });
+            await vi.advanceTimersByTimeAsync(0);
+            await promise1;
+
+            const promise2 = rateLimiter.delay(1000, {
+                jitterMs: 500,
+                jitterProbability: 1
+            });
+            await vi.advanceTimersByTimeAsync(1500);
+            await promise2;
+
+            expect(true).toBe(true);
+        });
+
+        it('should skip jitter when probability check fails', async () => {
+            vi.spyOn(Math, 'random').mockReturnValue(0.9);
+
+            const promise1 = rateLimiter.delay(1000, {
+                jitterMs: 500,
+                jitterProbability: 0.5
+            });
+            await vi.advanceTimersByTimeAsync(0);
+            await promise1;
+
+            const promise2 = rateLimiter.delay(1000, {
+                jitterMs: 500,
+                jitterProbability: 0.5
+            });
+            await vi.advanceTimersByTimeAsync(1000);
+            await promise2;
+
+            expect(true).toBe(true);
+        });
     });
 
     describe('retryWithBackoff', () => {

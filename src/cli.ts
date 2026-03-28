@@ -14,6 +14,8 @@ export interface CLIOptions {
     output?: string;
     maxPages?: number;
     delay?: number;
+    delayJitter?: number;
+    delayJitterProbability?: number;
     userAgent?: string;
     headed?: boolean;
     waitForLogin?: boolean;
@@ -52,6 +54,18 @@ export function parseArguments(argv: string[] = process.argv): CLIOptions {
             2000
         )
         .option(
+            '-j, --delay-jitter <milliseconds>',
+            'Random delay window applied as +/- jitter around --delay',
+            parseNonNegativeInteger,
+            0
+        )
+        .option(
+            '-p, --delay-jitter-probability <number>',
+            'Probability between 0 and 1 for applying delay jitter on each request',
+            parseProbability,
+            0
+        )
+        .option(
             '-a, --user-agent <string>',
             'Custom user agent string'
         )
@@ -68,6 +82,7 @@ Examples:
   $ trustpilot-scraper --url https://www.trustpilot.com/review/example.com
   $ trustpilot-scraper -u https://www.trustpilot.com/review/example.com -o output.csv
   $ trustpilot-scraper -u https://www.trustpilot.com/review/example.com -m 10 -d 3000
+  $ trustpilot-scraper -u https://www.trustpilot.com/review/example.com -d 2500 -j 800 -p 0.35
   $ trustpilot-scraper -u https://www.trustpilot.com/review/example.com --headed --wait-for-login
   $ trustpilot-scraper -u https://www.trustpilot.com/review/example.com --max-pages 5 --delay 1500
 
@@ -138,6 +153,20 @@ export function validateOptions(options: CLIOptions): boolean {
         }
     }
 
+    if (options.delayJitter !== undefined) {
+        if (!Number.isInteger(options.delayJitter) || options.delayJitter < 0) {
+            throw new Error('Delay jitter must be a non-negative integer in milliseconds.');
+        }
+    }
+
+    if (options.delayJitterProbability !== undefined) {
+        if (typeof options.delayJitterProbability !== 'number' ||
+            options.delayJitterProbability < 0 ||
+            options.delayJitterProbability > 1) {
+            throw new Error('Delay jitter probability must be between 0 and 1.');
+        }
+    }
+
     // User agent validation
     if (options.userAgent !== undefined) {
         if (typeof options.userAgent !== 'string' || options.userAgent.trim().length === 0) {
@@ -159,6 +188,8 @@ export function toConfigurationOptions(cliOptions: CLIOptions): ConfigurationOpt
         output: cliOptions.output,
         maxPages: cliOptions.maxPages,
         delay: cliOptions.delay,
+        delayJitter: cliOptions.delayJitter,
+        delayJitterProbability: cliOptions.delayJitterProbability,
         userAgent: cliOptions.userAgent,
         headless: !cliOptions.headed // If --headed is set, headless should be false
     };
@@ -188,6 +219,20 @@ function parseNonNegativeInteger(value: string): number {
     const parsed = parseInt(value, 10);
     if (isNaN(parsed) || parsed < 0) {
         throw new Error(`Invalid number: "${value}". Must be a non-negative integer.`);
+    }
+    return parsed;
+}
+
+/**
+ * Custom parser for probabilities between 0 and 1 inclusive
+ * @param value - String value from CLI
+ * @returns Parsed probability
+ * @throws Error if value is outside [0, 1]
+ */
+function parseProbability(value: string): number {
+    const parsed = Number.parseFloat(value);
+    if (Number.isNaN(parsed) || parsed < 0 || parsed > 1) {
+        throw new Error(`Invalid probability: "${value}". Must be a number between 0 and 1.`);
     }
     return parsed;
 }

@@ -16,6 +16,8 @@ export interface Configuration {
     outputFilename: string;
     maxPages: number;
     delayMs: number;
+    delayJitterMs: number;
+    delayJitterProbability: number;
     userAgent: string;
     timeout: number;
 
@@ -35,6 +37,8 @@ export interface ConfigurationOptions {
     output?: string;
     maxPages?: number;
     delay?: number;
+    delayJitter?: number;
+    delayJitterProbability?: number;
     userAgent?: string;
     timeout?: number;
     headless?: boolean;
@@ -49,6 +53,8 @@ export class ScraperConfig implements Configuration {
     private static readonly DEFAULT_OUTPUT = 'reviews.csv';
     private static readonly DEFAULT_MAX_PAGES = Infinity;
     private static readonly DEFAULT_DELAY_MS = 2000;
+    private static readonly DEFAULT_DELAY_JITTER_MS = 0;
+    private static readonly DEFAULT_DELAY_JITTER_PROBABILITY = 0;
     private static readonly DEFAULT_USER_AGENT =
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
     private static readonly DEFAULT_TIMEOUT = 30000;
@@ -59,6 +65,8 @@ export class ScraperConfig implements Configuration {
     public readonly outputFilename: string;
     public readonly maxPages: number;
     public readonly delayMs: number;
+    public readonly delayJitterMs: number;
+    public readonly delayJitterProbability: number;
     public readonly userAgent: string;
     public readonly timeout: number;
     public readonly headless: boolean;
@@ -85,6 +93,8 @@ export class ScraperConfig implements Configuration {
         this.outputFilename = options.output || ScraperConfig.DEFAULT_OUTPUT;
         this.maxPages = options.maxPages ?? ScraperConfig.DEFAULT_MAX_PAGES;
         this.delayMs = options.delay ?? ScraperConfig.DEFAULT_DELAY_MS;
+        this.delayJitterMs = options.delayJitter ?? ScraperConfig.DEFAULT_DELAY_JITTER_MS;
+        this.delayJitterProbability = options.delayJitterProbability ?? ScraperConfig.DEFAULT_DELAY_JITTER_PROBABILITY;
         this.userAgent = options.userAgent || ScraperConfig.DEFAULT_USER_AGENT;
         this.timeout = options.timeout ?? ScraperConfig.DEFAULT_TIMEOUT;
         this.headless = options.headless ?? ScraperConfig.DEFAULT_HEADLESS;
@@ -105,6 +115,14 @@ export class ScraperConfig implements Configuration {
 
         if (this.delayMs < 0) {
             throw new Error('delay must be non-negative');
+        }
+
+        if (this.delayJitterMs < 0) {
+            throw new Error('delayJitter must be non-negative');
+        }
+
+        if (this.delayJitterProbability < 0 || this.delayJitterProbability > 1) {
+            throw new Error('delayJitterProbability must be between 0 and 1');
         }
 
         if (this.timeout < 0) {
@@ -139,6 +157,8 @@ export class ScraperConfig implements Configuration {
             outputFilename: this.outputFilename,
             maxPages: this.maxPages,
             delayMs: this.delayMs,
+            delayJitterMs: this.delayJitterMs,
+            delayJitterProbability: this.delayJitterProbability,
             userAgent: this.userAgent,
             timeout: this.timeout,
             headless: this.headless,
