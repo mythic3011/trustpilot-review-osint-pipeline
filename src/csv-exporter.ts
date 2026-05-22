@@ -6,6 +6,7 @@
 import { createObjectCsvWriter } from 'csv-writer';
 import { TransformedReview } from './data-transformer.js';
 import * as path from 'path';
+import * as fs from 'fs/promises';
 
 /**
  * Options for CSV export
@@ -28,6 +29,10 @@ export class CSVExporter {
     async export(reviews: TransformedReview[], options: ExportOptions): Promise<string> {
         const encoding = options.encoding || 'utf8';
         const outputPath = path.resolve(options.filename);
+        const outputDir = path.dirname(outputPath);
+
+        // Ensure destination directory exists before creating the CSV file.
+        await fs.mkdir(outputDir, { recursive: true });
 
         // Define CSV headers matching the TransformedReview interface
         const csvWriter = createObjectCsvWriter({

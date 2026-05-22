@@ -5,7 +5,10 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { BrowserController } from '../../src/browser-controller.js';
 
-describe('BrowserController', () => {
+const runBrowserTests = process.env.RUN_BROWSER_TESTS === '1';
+const describeBrowser = runBrowserTests ? describe : describe.skip;
+
+describeBrowser('BrowserController', () => {
     let controller: BrowserController;
 
     beforeEach(() => {

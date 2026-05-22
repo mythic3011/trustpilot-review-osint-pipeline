@@ -1,28 +1,28 @@
-# Trustpilot Scraper - Project Summary
+# trustpilot-review-osint-pipeline - Project Summary
 
 ## Overview
 
-A production-ready TypeScript web scraper for extracting customer reviews from Trustpilot. Built with ethical scraping practices, comprehensive testing, and robust error handling.
+A TypeScript web scraper for extracting customer reviews from Trustpilot. Includes rate limiting, automated pagination, and test coverage.
 
 ## Key Features
 
 ### Core Functionality
 
-- ✅ Automated review extraction from Trustpilot company pages
-- ✅ Smart pagination with automatic page navigation
-- ✅ CSV export with UTF-8 encoding
-- ✅ Checkpoint files every 50 pages for data safety
-- ✅ Configurable rate limiting and delays
-- ✅ Manual login support for authenticated pages
+- Automated review extraction from Trustpilot company pages
+- Smart pagination with automatic page navigation
+- CSV export with UTF-8 encoding
+- Checkpoint files every 50 pages for data safety
+- Configurable rate limiting and delays
+- Manual login support for authenticated pages
 
 ### Technical Excellence
 
-- ✅ **TypeScript** - Full type safety and IntelliSense
-- ✅ **Playwright** - Reliable browser automation
-- ✅ **Property-Based Testing** - Formal correctness guarantees
-- ✅ **Comprehensive Test Suite** - Unit, property, and integration tests
-- ✅ **Error Resilience** - Retry logic with exponential backoff
-- ✅ **Structured Logging** - Winston-based logging system
+- **TypeScript** - Typed implementation
+- **Playwright** - Browser automation
+- **Property-Based Testing** - Additional behavioral checks
+- **Test Suite** - Unit, property, and integration tests
+- **Error Resilience** - Retry logic with exponential backoff
+- **Structured Logging** - Winston-based logging system
 
 ## Project Statistics
 
@@ -163,10 +163,10 @@ rating,text,date,reviewerName,title,verified
 
 ### Special Handling
 
-- ✅ Commas in text (properly quoted)
-- ✅ Quotes in text (escaped)
-- ✅ Newlines in reviews (preserved)
-- ✅ UTF-8 encoding (emojis, international characters)
+- Commas in text (properly quoted)
+- Quotes in text (escaped)
+- Newlines in reviews (preserved)
+- UTF-8 encoding (emojis, international characters)
 
 ## Ethical Scraping
 
@@ -242,8 +242,8 @@ The scraper automatically handles:
 
 ```bash
 # Clone repository
-git clone https://github.com/mythic3011/trustpilot-scraper.git
-cd trustpilot-scraper
+git clone https://github.com/mythic3011/trustpilot-review-osint-pipeline.git
+cd trustpilot-review-osint-pipeline
 
 # Install dependencies
 npm install
@@ -377,8 +377,8 @@ This tool is provided for **educational and research purposes only**. Users are 
 
 ## Support
 
-- **GitHub**: https://github.com/mythic3011/trustpilot-scraper
-- **Issues**: https://github.com/mythic3011/trustpilot-scraper/issues
+- **GitHub**: https://github.com/mythic3011/trustpilot-review-osint-pipeline
+- **Issues**: https://github.com/mythic3011/trustpilot-review-osint-pipeline/issues
 - **Documentation**: See README.md and USAGE_EXAMPLES.md
 
 ---

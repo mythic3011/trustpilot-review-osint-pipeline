@@ -130,18 +130,18 @@ describe('RateLimiter', () => {
         it('should throw error after max retries exhausted', async () => {
             const operation = vi.fn().mockRejectedValue(new Error('persistent failure'));
 
-            const promise = rateLimiter.retryWithBackoff(operation, {
-                maxRetries: 2,
-                baseDelay: 1000,
-                maxDelay: 8000
-            });
+            const assertion = expect(
+                rateLimiter.retryWithBackoff(operation, {
+                    maxRetries: 2,
+                    baseDelay: 1000,
+                    maxDelay: 8000
+                })
+            ).rejects.toThrow('persistent failure');
 
-            // Advance through all retry attempts
-            await vi.advanceTimersByTimeAsync(0); // Initial attempt
-            await vi.advanceTimersByTimeAsync(1000); // First retry
-            await vi.advanceTimersByTimeAsync(2000); // Second retry
+            // Advance through all retry attempts after attaching rejection handler.
+            await vi.runAllTimersAsync();
 
-            await expect(promise).rejects.toThrow('persistent failure');
+            await assertion;
             expect(operation).toHaveBeenCalledTimes(3); // Initial + 2 retries
         });
 

@@ -1,4 +1,4 @@
-# Trustpilot Scraper - Usage Examples
+# Trustpilot Review OSINT Pipeline - Usage Examples
 
 ## Basic Usage
 
