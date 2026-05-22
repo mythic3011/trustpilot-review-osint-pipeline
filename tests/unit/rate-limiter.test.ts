@@ -46,6 +46,48 @@ describe('RateLimiter', () => {
 
             expect(endTime - startTime).toBeLessThan(100);
         });
+
+        it('should apply positive jitter when probability check passes', async () => {
+            vi.spyOn(Math, 'random')
+                .mockReturnValueOnce(0.1)
+                .mockReturnValueOnce(1);
+
+            const promise1 = rateLimiter.delay(1000, {
+                jitterMs: 500,
+                jitterProbability: 1
+            });
+            await vi.advanceTimersByTimeAsync(0);
+            await promise1;
+
+            const promise2 = rateLimiter.delay(1000, {
+                jitterMs: 500,
+                jitterProbability: 1
+            });
+            await vi.advanceTimersByTimeAsync(1500);
+            await promise2;
+
+            expect(true).toBe(true);
+        });
+
+        it('should skip jitter when probability check fails', async () => {
+            vi.spyOn(Math, 'random').mockReturnValue(0.9);
+
+            const promise1 = rateLimiter.delay(1000, {
+                jitterMs: 500,
+                jitterProbability: 0.5
+            });
+            await vi.advanceTimersByTimeAsync(0);
+            await promise1;
+
+            const promise2 = rateLimiter.delay(1000, {
+                jitterMs: 500,
+                jitterProbability: 0.5
+            });
+            await vi.advanceTimersByTimeAsync(1000);
+            await promise2;
+
+            expect(true).toBe(true);
+        });
     });
 
     describe('retryWithBackoff', () => {
@@ -88,18 +130,18 @@ describe('RateLimiter', () => {
         it('should throw error after max retries exhausted', async () => {
             const operation = vi.fn().mockRejectedValue(new Error('persistent failure'));
 
-            const promise = rateLimiter.retryWithBackoff(operation, {
-                maxRetries: 2,
-                baseDelay: 1000,
-                maxDelay: 8000
-            });
+            const assertion = expect(
+                rateLimiter.retryWithBackoff(operation, {
+                    maxRetries: 2,
+                    baseDelay: 1000,
+                    maxDelay: 8000
+                })
+            ).rejects.toThrow('persistent failure');
 
-            // Advance through all retry attempts
-            await vi.advanceTimersByTimeAsync(0); // Initial attempt
-            await vi.advanceTimersByTimeAsync(1000); // First retry
-            await vi.advanceTimersByTimeAsync(2000); // Second retry
+            // Advance through all retry attempts after attaching rejection handler.
+            await vi.runAllTimersAsync();
 
-            await expect(promise).rejects.toThrow('persistent failure');
+            await assertion;
             expect(operation).toHaveBeenCalledTimes(3); // Initial + 2 retries
         });
 

@@ -1,24 +1,23 @@
-# Trustpilot Review Scraper
+# trustpilot-review-osint-pipeline
 
-> A robust, ethical web scraper for extracting customer reviews from Trustpilot with comprehensive testing and rate limiting.
+> A TypeScript CLI scraper for collecting Trustpilot reviews into CSV, with rate limiting and test coverage.
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.3-blue.svg)](https://www.typescriptlang.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-18+-green.svg)](https://nodejs.org/)
 [![License: ISC](https://img.shields.io/badge/License-ISC-yellow.svg)](https://opensource.org/licenses/ISC)
 
-## 🌟 Features
+## Features
 
-- 🚀 **Automated Extraction** - Scrapes reviews from any Trustpilot company page
-- 📊 **CSV Export** - UTF-8 encoded output ready for text mining and analysis
-- 🔄 **Smart Pagination** - Automatically navigates through multiple review pages
-- ⏱️ **Rate Limiting** - Configurable delays and exponential backoff to respect servers
-- 🎭 **Headless Automation** - Powered by Playwright for JavaScript rendering
-- 📝 **Comprehensive Logging** - Detailed progress reporting and error tracking
-- 🛡️ **Robust Error Handling** - Retry logic with exponential backoff
-- 🧪 **Property-Based Testing** - Correctness guarantees through formal verification
-- 🔐 **Manual Login Support** - Optional headed mode for authentication
+- **Automated extraction** - Scrapes reviews from Trustpilot company pages
+- **CSV export** - UTF-8 encoded output for downstream analysis
+- **Pagination** - Navigates across review pages automatically
+- **Rate limiting** - Configurable delays and exponential backoff
+- **Browser automation** - Playwright-based execution for JS-rendered pages
+- **Logging and error handling** - Progress logging and retry behavior
+- **Property-based tests** - Additional validation of core behaviors
+- **Manual login support** - Optional headed mode for authentication
 
-## 📋 Table of Contents
+## Table of Contents
 
 - [Quick Start](#-quick-start)
 - [Installation](#-installation)
@@ -30,7 +29,7 @@
 - [Project Structure](#-project-structure)
 - [Contributing](#-contributing)
 
-## 🚀 Quick Start
+## Quick Start
 
 ```bash
 # Install dependencies
@@ -43,7 +42,7 @@ npx playwright install chromium
 npm start -- --url https://www.trustpilot.com/review/ouraring.com
 ```
 
-## 📦 Installation
+## Installation
 
 ### Prerequisites
 
@@ -56,8 +55,8 @@ npm start -- --url https://www.trustpilot.com/review/ouraring.com
 1. **Clone the repository**
 
 ```bash
-git clone https://github.com/mythic3011/trustpilot-scraper.git
-cd trustpilot-scraper
+git clone https://github.com/mythic3011/trustpilot-review-osint-pipeline.git
+cd trustpilot-review-osint-pipeline
 ```
 
 2. **Install dependencies**
@@ -74,7 +73,7 @@ npx playwright install chromium
 
 This downloads the Chromium browser binary (~100MB) required for headless automation.
 
-## 💻 Usage
+## Usage
 
 ### Basic Usage
 
@@ -150,7 +149,7 @@ npm start -- \
   --delay 3000
 ```
 
-## 📊 Output Format
+## Output Format
 
 ### CSV Structure
 
@@ -174,15 +173,15 @@ rating,text,date,reviewerName,title,verified
 
 ### Special Character Handling
 
-The CSV exporter properly handles:
+The CSV exporter handles:
 
-- ✅ **Commas** in text (fields are quoted)
-- ✅ **Quotes** in text (escaped with double quotes)
-- ✅ **Newlines** in reviews (preserved in quoted fields)
-- ✅ **International characters** (UTF-8 encoding)
-- ✅ **Emojis** and special symbols
+- **Commas** in text (fields are quoted)
+- **Quotes** in text (escaped with double quotes)
+- **Newlines** in reviews (preserved in quoted fields)
+- **International characters** (UTF-8 encoding)
+- **Emojis** and special symbols
 
-## ⚖️ Rate Limiting & Ethical Scraping
+## Rate Limiting & Ethical Scraping
 
 ### Why It Matters
 
@@ -205,19 +204,19 @@ Responsible web scraping prevents:
 
 **Do:**
 
-- ✅ Use reasonable delays (2-5 seconds)
-- ✅ Limit page count with `--max-pages`
-- ✅ Scrape during off-peak hours
-- ✅ Check `robots.txt` policies
-- ✅ Review Trustpilot's Terms of Service
-- ✅ Space out scraping sessions
+- Use reasonable delays (2-5 seconds)
+- Limit page count with `--max-pages`
+- Scrape during off-peak hours
+- Check `robots.txt` policies
+- Review Trustpilot's Terms of Service
+- Space out scraping sessions
 
 **Don't:**
 
-- ❌ Run multiple instances simultaneously
-- ❌ Scrape too frequently
-- ❌ Ignore rate limit responses
-- ❌ Use for commercial purposes without permission
+- Run multiple instances simultaneously
+- Scrape too frequently
+- Ignore rate limit responses
+- Use for commercial purposes without permission
 
 ### Legal Considerations
 
@@ -226,7 +225,7 @@ Responsible web scraping prevents:
 - Consider using official APIs when available
 - Respect intellectual property and privacy rights
 
-## 🧪 Testing
+## Testing
 
 ### Run Tests
 
@@ -267,14 +266,14 @@ npm run test:integration   # Integration tests
 
 ### Test Coverage
 
-The project uses **fast-check** for property-based testing, providing:
+The project uses **fast-check** for property-based testing:
 
 - Randomized input generation
 - Automatic edge case discovery
-- Formal correctness guarantees
+- Broad input-space coverage
 - Shrinking to minimal failing examples
 
-## 🔧 Troubleshooting
+## Troubleshooting
 
 ### Browser Not Found
 
@@ -314,10 +313,10 @@ npx playwright install chromium
 
 **Valid formats:**
 
-- ✅ `https://www.trustpilot.com/review/example.com`
-- ✅ `https://www.trustpilot.com/review/my-company`
-- ❌ `https://trustpilot.com/review/example.com` (missing www)
-- ❌ `https://www.trustpilot.com/categories/electronics` (not review page)
+- Valid: `https://www.trustpilot.com/review/example.com`
+- Valid: `https://www.trustpilot.com/review/my-company`
+- Invalid: `https://trustpilot.com/review/example.com` (missing www)
+- Invalid: `https://www.trustpilot.com/categories/electronics` (not review page)
 
 ### Network Timeout
 
@@ -352,10 +351,10 @@ npx playwright install chromium
 
 **Prevention:** Increase `--delay` parameter
 
-## 📁 Project Structure
+## Project Structure
 
 ```
-scraper-project/
+trustpilot-review-osint-pipeline/
 ├── src/                          # Source code
 │   ├── index.ts                  # Main entry point
 │   ├── cli.ts                    # CLI argument parsing
@@ -380,7 +379,7 @@ scraper-project/
 └── README.md                    # This file
 ```
 
-## 🛠️ Technology Stack
+## Technology Stack
 
 - **[TypeScript](https://www.typescriptlang.org/)** - Type safety and developer experience
 - **[Playwright](https://playwright.dev/)** - Browser automation
@@ -391,7 +390,7 @@ scraper-project/
 - **[csv-writer](https://github.com/ryu1kn/csv-writer)** - CSV generation
 - **[date-fns](https://date-fns.org/)** - Date utilities
 
-## 🏗️ Architecture
+## Architecture
 
 ### Design Principles
 
@@ -411,7 +410,7 @@ scraper-project/
 - **Rate Limiter** - Enforces delays and handles backoff
 - **Error Handler** - Classifies errors and determines retry strategy
 
-## 🤝 Contributing
+## Contributing
 
 Contributions are welcome! Please follow these guidelines:
 
@@ -419,8 +418,8 @@ Contributions are welcome! Please follow these guidelines:
 
 ```bash
 # Fork and clone the repository
-git clone https://github.com/mythic3011/trustpilot-scraper.git
-cd trustpilot-scraper
+git clone https://github.com/mythic3011/trustpilot-review-osint-pipeline.git
+cd trustpilot-review-osint-pipeline
 
 # Install dependencies
 npm install
@@ -448,11 +447,11 @@ npm run build
 4. Update documentation as needed
 5. Submit PR with clear description
 
-## 📄 License
+## License
 
 ISC License - See [LICENSE](LICENSE) file for details
 
-## ⚠️ Disclaimer
+## Disclaimer
 
 This tool is provided for **educational and research purposes only**. Users are solely responsible for ensuring their use complies with:
 
@@ -463,18 +462,16 @@ This tool is provided for **educational and research purposes only**. Users are 
 
 The authors assume **no liability** for misuse or any consequences arising from the use of this software.
 
-## 🙏 Acknowledgments
+## Acknowledgments
 
 - Built with [Playwright](https://playwright.dev/) for reliable browser automation
 - Property-based testing powered by [fast-check](https://fast-check.dev/)
 - Inspired by ethical web scraping best practices
 
-## 📞 Support
+## Support
 
-- **Issues**: [GitHub Issues](https://github.com/mythic3011/trustpilot-scraper/issues)
+- **Issues**: [GitHub Issues](https://github.com/mythic3011/trustpilot-review-osint-pipeline/issues)
 - **Documentation**: See [USAGE_EXAMPLES.md](USAGE_EXAMPLES.md) for more examples
-- **Repository**: https://github.com/mythic3011/trustpilot-scraper
+- **Repository**: https://github.com/mythic3011/trustpilot-review-osint-pipeline
 
 ---
-
-**Made with ❤️ for ethical web scraping and text mining research**

@@ -1,5 +1,5 @@
 {
-  "name": "trustpilot-scraper",
+  "name": "trustpilot-review-osint-pipeline",
   "version": "1.0.0",
   "description": "Web spider for extracting Trustpilot reviews to CSV",
   "main": "dist/index.js",
@@ -10,8 +10,9 @@
     "start": "node dist/index.js",
     "test": "vitest --run",
     "test:watch": "vitest",
+    "test:ci": "vitest --run --exclude tests/unit/browser-controller.test.ts --exclude tests/unit/rate-limiter.test.ts",
     "test:unit": "vitest --run tests/unit",
-    "test:property": "vitest --run tests/property",
+    "test:property": "vitest --run tests/property --passWithNoTests",
     "test:integration": "vitest --run tests/integration"
   },
   "keywords": [

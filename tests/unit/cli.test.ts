@@ -43,6 +43,30 @@ describe('CLI Interface', () => {
             expect(options.delay).toBe(3000);
         });
 
+        it('should parse delay jitter parameters', () => {
+            const argv = [
+                'node', 'script.js',
+                '--url', 'https://www.trustpilot.com/review/example.com',
+                '--delay-jitter', '500',
+                '--delay-jitter-probability', '0.4'
+            ];
+            const options = parseArguments(argv);
+            expect(options.delayJitter).toBe(500);
+            expect(options.delayJitterProbability).toBe(0.4);
+        });
+
+        it('should parse delay jitter parameters with short flags', () => {
+            const argv = [
+                'node', 'script.js',
+                '-u', 'https://www.trustpilot.com/review/example.com',
+                '-j', '500',
+                '-p', '0.4'
+            ];
+            const options = parseArguments(argv);
+            expect(options.delayJitter).toBe(500);
+            expect(options.delayJitterProbability).toBe(0.4);
+        });
+
         it('should use default delay when not provided', () => {
             const argv = ['node', 'script.js', '--url', 'https://www.trustpilot.com/review/example.com'];
             const options = parseArguments(argv);
@@ -89,6 +113,11 @@ describe('CLI Interface', () => {
 
         it('should throw error for negative delay', () => {
             const argv = ['node', 'script.js', '--url', 'https://www.trustpilot.com/review/example.com', '--delay', '-1000'];
+            expect(() => parseArguments(argv)).toThrow();
+        });
+
+        it('should throw error for invalid delay jitter probability', () => {
+            const argv = ['node', 'script.js', '--url', 'https://www.trustpilot.com/review/example.com', '--delay-jitter-probability', '2'];
             expect(() => parseArguments(argv)).toThrow();
         });
     });
@@ -158,6 +187,22 @@ describe('CLI Interface', () => {
             expect(() => validateOptions(options)).toThrow('Delay must be a non-negative integer');
         });
 
+        it('should throw error for negative delay jitter', () => {
+            const options = {
+                url: 'https://www.trustpilot.com/review/example.com',
+                delayJitter: -10
+            };
+            expect(() => validateOptions(options)).toThrow('Delay jitter must be a non-negative integer');
+        });
+
+        it('should throw error for invalid delay jitter probability', () => {
+            const options = {
+                url: 'https://www.trustpilot.com/review/example.com',
+                delayJitterProbability: 2
+            };
+            expect(() => validateOptions(options)).toThrow('Delay jitter probability must be between 0 and 1');
+        });
+
         it('should throw error for empty user agent', () => {
             const options = {
                 url: 'https://www.trustpilot.com/review/example.com',
@@ -174,6 +219,8 @@ describe('CLI Interface', () => {
                 output: 'output.csv',
                 maxPages: 10,
                 delay: 3000,
+                delayJitter: 500,
+                delayJitterProbability: 0.4,
                 userAgent: 'Custom Agent'
             };
             const configOptions = toConfigurationOptions(cliOptions);
@@ -181,6 +228,8 @@ describe('CLI Interface', () => {
             expect(configOptions.output).toBe('output.csv');
             expect(configOptions.maxPages).toBe(10);
             expect(configOptions.delay).toBe(3000);
+            expect(configOptions.delayJitter).toBe(500);
+            expect(configOptions.delayJitterProbability).toBe(0.4);
             expect(configOptions.userAgent).toBe('Custom Agent');
         });
 

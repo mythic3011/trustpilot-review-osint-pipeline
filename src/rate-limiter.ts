@@ -15,6 +15,11 @@ export interface RetryContext {
     retryAfter?: number;
 }
 
+export interface DelayOptions {
+    jitterMs?: number;
+    jitterProbability?: number;
+}
+
 export class RateLimiter {
     private lastRequestTime: number = 0;
 
@@ -22,12 +27,13 @@ export class RateLimiter {
      * Enforces a configurable delay between requests
      * @param milliseconds - Delay duration in milliseconds
      */
-    async delay(milliseconds: number): Promise<void> {
+    async delay(milliseconds: number, options: DelayOptions = {}): Promise<void> {
+        const targetDelay = this.calculateDelay(milliseconds, options);
         const now = Date.now();
         const timeSinceLastRequest = now - this.lastRequestTime;
 
-        if (timeSinceLastRequest < milliseconds) {
-            const remainingDelay = milliseconds - timeSinceLastRequest;
+        if (timeSinceLastRequest < targetDelay) {
+            const remainingDelay = targetDelay - timeSinceLastRequest;
             await this.sleep(remainingDelay);
         }
 
@@ -116,5 +122,22 @@ export class RateLimiter {
      */
     private sleep(milliseconds: number): Promise<void> {
         return new Promise(resolve => setTimeout(resolve, milliseconds));
+    }
+
+    private calculateDelay(milliseconds: number, options: DelayOptions): number {
+        const jitterMs = options.jitterMs ?? 0;
+        const jitterProbability = options.jitterProbability ?? 0;
+
+        if (jitterMs <= 0 || jitterProbability <= 0) {
+            return milliseconds;
+        }
+
+        if (Math.random() > jitterProbability) {
+            return milliseconds;
+        }
+
+        const randomFactor = (Math.random() * 2) - 1;
+        const jitterOffset = Math.round(randomFactor * jitterMs);
+        return Math.max(0, milliseconds + jitterOffset);
     }
 }
