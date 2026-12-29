@@ -135,6 +135,15 @@ describe('DataTransformer', () => {
             expect(transformer.normalizeDate('2024-01-15T00:00:00.000Z')).toBe('2024-01-15');
         });
 
+        it.each([
+            ['2024-01-15T00:15:00+02:00', '2024-01-14'],
+            ['2024-01-15T23:45:00-02:00', '2024-01-16'],
+            ['2024-01-15T00:00:00', '2024-01-15'],
+            ['9999-12-31T23:59:59-01:00', '+010000-01-01'],
+        ])('should use the UTC calendar date for %s', (timestamp, expected) => {
+            expect(transformer.normalizeDate(timestamp)).toBe(expected);
+        });
+
         it('should parse "MMM dd, yyyy" format', () => {
             expect(transformer.normalizeDate('Jan 15, 2024')).toBe('2024-01-15');
             expect(transformer.normalizeDate('Dec 31, 2023')).toBe('2023-12-31');
