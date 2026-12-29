@@ -55,11 +55,14 @@ export class DataTransformer {
             return '';
         }
 
-        // Try to parse ISO 8601 datetime format (e.g., "2024-01-15T10:30:00Z")
-        if (trimmed.match(/^\d{4}-\d{2}-\d{2}T/)) {
-            const date = new Date(trimmed);
-            if (isValid(date)) {
-                return format(date, 'yyyy-MM-dd');
+        // Interpret ISO timestamps in UTC; an omitted offset also means UTC.
+        const timestampDate = trimmed.match(/^(\d{4}-\d{2}-\d{2})T/);
+        if (timestampDate) {
+            const calendarDate = new Date(`${timestampDate[1]}T00:00:00Z`);
+            const hasOffset = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed);
+            const date = new Date(hasOffset ? trimmed : `${trimmed}Z`);
+            if (isValid(calendarDate) && calendarDate.toISOString().slice(0, 10) === timestampDate[1] && isValid(date)) {
+                return date.toISOString().split('T', 1)[0];
             }
         }
 

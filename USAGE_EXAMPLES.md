@@ -1,89 +1,41 @@
-# Trustpilot Review OSINT Pipeline - Usage Examples
+# Usage and CLI options
 
-## Basic Usage
+[Home](README.md) · [Architecture](docs/architecture.md) · [Testing](docs/testing.md)
 
-### 1. Simple Scrape (Headless)
-```bash
-npm start -- --url https://www.trustpilot.com/review/example.com
-```
-- Runs in headless mode (no browser window)
-- Scrapes all pages
-- Saves to `reviews.csv`
+## Offline export
 
-### 2. Show Browser Window
-```bash
-npm start -- --url https://www.trustpilot.com/review/example.com --headed
-```
-- Opens visible browser window
-- Pauses for manual login
-- Press ENTER to start scraping
-
-### 3. Limited Pages with Custom Output
-```bash
-npm start -- --url https://www.trustpilot.com/review/example.com --max-pages 10 --output company-reviews.csv
-```
-- Scrapes only first 10 pages
-- Saves to custom filename
-
-### 4. Slower Scraping (More Conservative)
-```bash
-npm start -- --url https://www.trustpilot.com/review/example.com --delay 5000
-```
-- 5-second delay between pages
-- Reduces risk of rate limiting
-
-## Advanced Usage
-
-### Login Required Sites
-If the site requires login to see all reviews:
+Install dependencies with `npm ci`, then run the synthetic example with a new output filename.
 
 ```bash
-npm start -- --url https://www.trustpilot.com/review/example.com --headed
+npm run example:offline -- ./sample-reviews.csv
 ```
 
-Then:
-1. Browser window opens
-2. Log in to Trustpilot manually
-3. Navigate to the reviews page if needed
-4. Press ENTER in terminal
-5. Scraping starts automatically
+The example writes `2024-01-15` for `2024-01-15T00:00:00.000Z` and `2024-01-14` for `2024-01-15T00:15:00+02:00`. It refuses to overwrite an existing file.
 
-### Development/Testing
-```bash
-npm run dev -- --url https://www.trustpilot.com/review/example.com --max-pages 2 --headed
-```
-- Uses TypeScript directly (no build needed)
-- Scrapes only 2 pages for testing
-- Shows browser for debugging
+## Browser collection
 
-### Production Scraping
+Install the browser and build the CLI before running the compiled entry point.
+
 ```bash
+npx playwright install chromium
 npm run build
-npm start -- \
-  --url https://www.trustpilot.com/review/example.com \
-  --output production-reviews.csv \
-  --delay 3000 \
-  --max-pages 100
+npm start -- --url https://www.trustpilot.com/review/example.com --max-pages 5 --delay 5000 --output reviews.csv
 ```
-- Builds optimized version
-- 3-second delay for safety
-- Limits to 100 pages
-- Custom output file
 
-## Checkpoint Files
+Use a company review URL you are authorized to collect. The collector accepts an output filename without directory separators. For development, `npm run dev -- --help` shows the options without a build.
 
-Every 50 pages, the scraper automatically saves checkpoint files:
-- `reviews_checkpoint_page50.csv`
-- `reviews_checkpoint_page100.csv`
-- `reviews_checkpoint_page150.csv`
-- etc.
+Use `--headed` to open the browser. The collector pauses in this mode so you can sign in manually if needed and press Enter in the terminal to continue. Stop if the site requests a CAPTCHA or denies access.
 
-These protect your data if the scraper crashes or is interrupted.
+| Option | Purpose |
+| --- | --- |
+| `--url <url>` | Trustpilot company review page, required |
+| `--output <filename>` | CSV filename, defaults to `reviews.csv` |
+| `--max-pages <number>` | Limit the number of pages |
+| `--delay <ms>` | Delay between requests, defaults to 2000 ms |
+| `--headed` | Show the browser and pause for input |
 
-## Tips
+The collector writes a checkpoint every 50 pages. Check logs and any checkpoint files if collection stops early.
 
-1. **Start with --headed** for first-time scraping to see what's happening
-2. **Use --max-pages 5** for testing before full scrape
-3. **Increase --delay** if you get rate limited
-4. **Check checkpoint files** if scraping is interrupted
-5. **Use --headed** if you need to bypass login or CAPTCHA
+## CSV fields
+
+The exporter writes `rating`, `text`, `date`, `reviewerName`, `title` and `verified`. It quotes fields containing commas, quotes or newlines. Store exports securely and retain only data needed for the authorized purpose.

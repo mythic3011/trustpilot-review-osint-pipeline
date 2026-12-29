@@ -1,0 +1,19 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:03.100
+Two sample reviews use different rating formats.
+
+00:00:03.100 --> 00:00:06.500
+Export both reviews to a CSV file.
+
+00:00:06.500 --> 00:00:08.600
+Read the ratings and dates back.
+
+00:00:08.600 --> 00:00:11.700
+In UTC, the second review falls on January 14.
+
+00:00:11.700 --> 00:00:15.500
+Repeat the export in Hong Kong and New York.
+
+00:00:15.500 --> 00:00:18.000
+All three files match byte for byte.
